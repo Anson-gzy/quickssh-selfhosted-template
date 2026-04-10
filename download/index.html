@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta
+      name="description"
+      content="QuickSSH 自托管模板。先把默认桥接和配对服务占位符改成你自己的服务器，再部署到你自己的域名。"
+    />
+    <meta name="theme-color" content="#efe6d5" />
+    <title>QuickSSH Self-Hosted Template</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="./download.js" defer></script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <div class="bg-radial bg-radial-a" aria-hidden="true"></div>
+      <div class="bg-radial bg-radial-b" aria-hidden="true"></div>
+      <div class="bg-grid" aria-hidden="true"></div>
+
+      <main class="download-page">
+        <section class="hero-card">
+          <p class="eyebrow">Self-Hosted · macOS + Windows</p>
+          <h1>这是一个可自托管的 QuickSSH 模板。</h1>
+          <p class="lead">
+            这个页面不再绑定任何现成服务器。你需要先把 `one_click_ssh_mac.command`
+            顶部的默认桥接与配对服务配置改成你自己的服务器，再把整个 `download/`
+            目录部署到你自己的域名。部署完成后，下面复制出来的命令会自动使用当前站点域名。
+          </p>
+
+          <div class="action-row">
+            <button
+              class="download-button"
+              type="button"
+              data-copy-target="cmd-mac-bootstrap"
+            >
+              复制 macOS 首次安装命令
+            </button>
+            <button
+              class="ghost-link"
+              type="button"
+              data-copy-target="cmd-win-bootstrap"
+            >
+              复制 Windows 启动命令
+            </button>
+          </div>
+
+          <p class="copy-status" data-copy-status aria-live="polite">
+            部署到你自己的域名后，再从这个页面复制命令。
+          </p>
+
+          <dl class="file-meta">
+            <div>
+              <dt>先改哪里</dt>
+              <dd>`download/one_click_ssh_mac.command` 顶部配置块</dd>
+            </div>
+            <div>
+              <dt>再部署哪里</dt>
+              <dd>`/download/` 静态文件和 `/pairing/` 公共 JSON 目录</dd>
+            </div>
+            <div>
+              <dt>第一次运行</dt>
+              <dd>mac 会安装本地 `quickssh` 命令</dd>
+            </div>
+            <div>
+              <dt>文档</dt>
+              <dd>完整配置和部署说明见仓库根目录 `README.md`</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="detail-grid" aria-label="自托管流程">
+          <article class="detail-card">
+            <span class="card-index">01</span>
+            <h2>先改占位符</h2>
+            <p>
+              把 `PAIR_SERVICE_HOST`、`PAIR_SERVICE_USER`、`PAIR_SERVICE_PASSWORD`、
+              `DEFAULT_BRIDGE_HOST`、`DEFAULT_BRIDGE_USER` 和 `PAIR_WEB_BASE`
+              替换成你自己的服务器配置。模板默认不会连任何真实服务器。
+            </p>
+          </article>
+
+          <article class="detail-card">
+            <span class="card-index">02</span>
+            <h2>部署到你自己的域名</h2>
+            <p>
+              把 `download/` 目录放到你的站点目录，并把 `/pairing/` 指到公开可读的
+              JSON 目录。仓库里的 `deploy/nginx-site.conf.example` 提供了一个可直接改的 Nginx 示例。
+            </p>
+          </article>
+
+          <article class="detail-card">
+            <span class="card-index">03</span>
+            <h2>再从页面复制命令</h2>
+            <p>
+              当这个页面已经跑在你自己的域名上时，复制命令会自动使用当前站点域名。
+              mac 第一次执行后会安装 `quickssh`；后面直接输入 `quickssh` 就能启动。
+            </p>
+          </article>
+        </section>
+
+        <section class="platform-section" aria-label="macOS bootstrap">
+          <div class="section-head">
+            <p class="eyebrow">macOS</p>
+            <h2>部署完成后，从你自己的域名复制</h2>
+            <p class="section-lead">
+              这条命令会从当前站点下载 `one_click_ssh_mac.command`，首次运行时自动安装本地 `quickssh`。如果你还没把模板里的占位符改掉，脚本会直接提示配置未完成。
+            </p>
+          </div>
+
+          <div class="command-grid command-grid-two">
+            <article class="command-card command-card-featured">
+              <div class="command-head">
+                <div>
+                  <p class="command-shell">Terminal / iTerm</p>
+                  <p class="command-note">
+                    首次运行会下载当前站点的 mac helper 并安装 `quickssh`；后面直接输入 `quickssh`。
+                  </p>
+                </div>
+                <button
+                  class="command-copy"
+                  type="button"
+                  data-copy-target="cmd-mac-bootstrap"
+                >
+                  复制
+                </button>
+              </div>
+              <pre class="command-block"><code id="cmd-mac-bootstrap"></code></pre>
+            </article>
+
+            <article class="command-card">
+              <div class="command-head">
+                <div>
+                  <p class="command-shell">mac 模式说明</p>
+                  <p class="command-note">
+                    默认桥接只是“由你部署时预设的桥接”，不是内建到仓库里的真实服务器。
+                  </p>
+                </div>
+              </div>
+              <pre class="command-block"><code>1. Local mode：开启本机 SSH，生成 4 位本地配对码。</code></pre>
+              <pre class="command-block"><code>2. Remote mode：选择“站点默认桥接”或“我自己的桥接”，再生成 4 位远程配对码。</code></pre>
+              <pre class="command-block"><code>4. Receive mode：输入 4 位码自动识别目标；如果是远程配对，再输入对应桥接密码。</code></pre>
+            </article>
+          </div>
+        </section>
+
+        <section class="platform-section" aria-label="Windows bootstrap">
+          <div class="section-head">
+            <p class="eyebrow">Windows</p>
+            <h2>同样从你自己的域名复制</h2>
+            <p class="section-lead">
+              Windows helper 默认不带任何私有服务器信息。部署后，页面复制出的命令会自动使用你当前的站点域名。
+            </p>
+          </div>
+
+          <div class="command-grid command-grid-two">
+            <article class="command-card command-card-featured">
+              <div class="command-head">
+                <div>
+                  <p class="command-shell">PowerShell / CMD</p>
+                  <p class="command-note">
+                    这条命令会从当前站点下载 `one_click_ssh.bat` 并运行。
+                  </p>
+                </div>
+                <button
+                  class="command-copy"
+                  type="button"
+                  data-copy-target="cmd-win-bootstrap"
+                >
+                  复制
+                </button>
+              </div>
+              <pre class="command-block"><code id="cmd-win-bootstrap"></code></pre>
+            </article>
+
+            <article class="command-card">
+              <div class="command-head">
+                <div>
+                  <p class="command-shell">Windows 模式说明</p>
+                  <p class="command-note">
+                    Windows helper 走的是“自己输入 bridge 信息”的路径，适合保持成通用模板。
+                  </p>
+                </div>
+              </div>
+              <pre class="command-block"><code>Local mode：准备本机 Windows OpenSSH Server 并打印必要信息。</code></pre>
+              <pre class="command-block"><code>Remote mode：输入你自己的 bridge host / user / port / key 或密码，建立反向隧道。</code></pre>
+              <pre class="command-block"><code>Info mode：查看本机 OpenSSH Client/Server 状态。</code></pre>
+            </article>
+          </div>
+        </section>
+
+        <section class="tips-card">
+          <div>
+            <p class="tips-label">占位符策略</p>
+            <p>
+              仓库里不再包含任何真实的域名、桥接主机、用户名或密码。所有默认值都换成了 `YOUR_*` 占位符，避免误连到别人的服务器。
+            </p>
+          </div>
+          <div>
+            <p class="tips-label">部署提示</p>
+            <p>
+              最小可用部署需要两部分：一份可公开访问的 `/download/` 静态目录，以及一个映射到 `pairing-public/` 的 `/pairing/` 路径。其余说明都写在根目录 `README.md`。
+            </p>
+          </div>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

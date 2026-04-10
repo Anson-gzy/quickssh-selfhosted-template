@@ -1,0 +1,452 @@
+:root {
+  --paper: #efe6d5;
+  --paper-strong: #e2d4bc;
+  --ink: #1f1b18;
+  --muted: #5e5248;
+  --accent: #9f4128;
+  --accent-strong: #7b2914;
+  --line: rgba(31, 27, 24, 0.12);
+  --card: rgba(255, 250, 241, 0.82);
+  --shadow: 0 26px 80px rgba(64, 38, 21, 0.16);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: "Avenir Next", "Segoe UI", sans-serif;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at top left, rgba(159, 65, 40, 0.18), transparent 34%),
+    linear-gradient(145deg, #f6efe1 0%, #ede0ca 48%, #e7d7bd 100%);
+}
+
+a {
+  color: inherit;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+.page-shell {
+  position: relative;
+  overflow: hidden;
+  min-height: 100vh;
+}
+
+.bg-radial {
+  position: absolute;
+  border-radius: 999px;
+  filter: blur(10px);
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+.bg-radial-a {
+  top: -120px;
+  right: -60px;
+  width: 340px;
+  height: 340px;
+  background: radial-gradient(circle, rgba(159, 65, 40, 0.3), transparent 68%);
+}
+
+.bg-radial-b {
+  bottom: -140px;
+  left: -90px;
+  width: 380px;
+  height: 380px;
+  background: radial-gradient(circle, rgba(60, 28, 18, 0.14), transparent 70%);
+}
+
+.bg-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(31, 27, 24, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(31, 27, 24, 0.05) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.48), transparent 88%);
+  pointer-events: none;
+}
+
+.download-page {
+  position: relative;
+  z-index: 1;
+  width: min(1080px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: max(28px, env(safe-area-inset-top)) 0 max(40px, env(safe-area-inset-bottom));
+}
+
+.hero-card,
+.detail-card,
+.tips-card,
+.command-card {
+  backdrop-filter: blur(16px);
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+
+.hero-card {
+  position: relative;
+  padding: 40px;
+  border-radius: 34px;
+  overflow: hidden;
+}
+
+.hero-card::after {
+  content: "";
+  position: absolute;
+  inset: 18px;
+  border-radius: 24px;
+  border: 1px solid rgba(159, 65, 40, 0.14);
+  pointer-events: none;
+}
+
+.eyebrow,
+.tips-label {
+  margin: 0 0 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  font-size: 0.78rem;
+  color: var(--accent-strong);
+}
+
+h1,
+h2 {
+  font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, serif;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  margin: 0;
+}
+
+h1 {
+  max-width: 12ch;
+  font-size: clamp(2.7rem, 7vw, 5.2rem);
+  line-height: 0.95;
+}
+
+.lead,
+.detail-card p,
+.tips-card p {
+  color: var(--muted);
+  font-size: 1.03rem;
+  line-height: 1.72;
+}
+
+.lead {
+  max-width: 62ch;
+  margin: 22px 0 0;
+}
+
+.action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  margin-top: 30px;
+}
+
+.download-button,
+.ghost-link,
+.command-copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  border-radius: 999px;
+  text-decoration: none;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease,
+    color 180ms ease;
+}
+
+.download-button {
+  padding: 0 24px;
+  font-weight: 600;
+  color: #fff9f3;
+  background: linear-gradient(135deg, var(--accent) 0%, #be5b3d 100%);
+  box-shadow: 0 22px 46px rgba(123, 41, 20, 0.28);
+}
+
+.ghost-link {
+  padding: 0 22px;
+  color: var(--ink);
+  border: 1px solid rgba(31, 27, 24, 0.14);
+  background: rgba(255, 251, 244, 0.66);
+}
+
+.download-button:hover,
+.download-button:focus-visible,
+.ghost-link:hover,
+.ghost-link:focus-visible,
+.command-copy:hover,
+.command-copy:focus-visible {
+  transform: translateY(-2px);
+}
+
+.download-button:focus-visible,
+.ghost-link:focus-visible,
+.command-copy:focus-visible {
+  outline: 2px solid rgba(159, 65, 40, 0.5);
+  outline-offset: 3px;
+}
+
+.copy-status {
+  margin: 16px 0 0;
+  font-size: 0.96rem;
+  color: var(--accent-strong);
+}
+
+.file-meta {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 34px 0 0;
+}
+
+.file-meta div {
+  padding: 18px 18px 20px;
+  border-radius: 20px;
+  background: rgba(255, 248, 237, 0.72);
+  border: 1px solid rgba(31, 27, 24, 0.08);
+}
+
+.file-meta dt {
+  margin: 0 0 10px;
+  font-size: 0.84rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.file-meta dd {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+.hash {
+  word-break: break-all;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 22px;
+}
+
+.platform-section {
+  margin-top: 28px;
+}
+
+.section-head {
+  margin-bottom: 18px;
+}
+
+.section-lead {
+  max-width: 56ch;
+  margin: 12px 0 0;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.detail-card {
+  padding: 24px;
+  border-radius: 28px;
+}
+
+.card-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  margin-bottom: 18px;
+  font-size: 0.86rem;
+  color: var(--accent-strong);
+  border: 1px solid rgba(159, 65, 40, 0.18);
+  background: rgba(255, 251, 244, 0.8);
+}
+
+h2 {
+  font-size: 1.72rem;
+  margin-bottom: 10px;
+}
+
+.command-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 22px;
+}
+
+.command-grid-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.command-card {
+  padding: 22px;
+  border-radius: 28px;
+}
+
+.command-card-featured {
+  background:
+    linear-gradient(180deg, rgba(255, 248, 239, 0.94), rgba(255, 244, 230, 0.82)),
+    var(--card);
+}
+
+.command-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.command-shell {
+  margin: 0;
+  font-size: 0.84rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent-strong);
+}
+
+.command-note {
+  margin: 10px 0 0;
+  color: var(--muted);
+  line-height: 1.62;
+}
+
+.command-copy {
+  min-height: 44px;
+  padding: 0 18px;
+  flex-shrink: 0;
+  color: #fff9f3;
+  background: linear-gradient(135deg, var(--accent-strong) 0%, var(--accent) 100%);
+  box-shadow: 0 18px 36px rgba(123, 41, 20, 0.18);
+}
+
+.command-block {
+  margin: 18px 0 0;
+  padding: 18px;
+  overflow-x: auto;
+  border-radius: 22px;
+  border: 1px solid rgba(31, 27, 24, 0.08);
+  background: rgba(255, 252, 247, 0.84);
+}
+
+.command-block code {
+  display: block;
+  font-family: "SFMono-Regular", "SF Mono", Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 0.95rem;
+  line-height: 1.7;
+  color: var(--ink);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.tips-card {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 22px;
+  padding: 24px 28px;
+  border-radius: 28px;
+}
+
+.tips-card p {
+  margin: 0;
+}
+
+.backup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+@media (max-width: 900px) {
+  .hero-card {
+    padding: 30px 22px;
+    border-radius: 28px;
+  }
+
+  .file-meta,
+  .detail-grid,
+  .command-grid,
+  .tips-card {
+    grid-template-columns: 1fr;
+  }
+
+  .command-grid-two {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .download-page {
+    width: min(100% - 20px, 1080px);
+    padding-top: max(16px, env(safe-area-inset-top));
+  }
+
+  h1 {
+    font-size: clamp(2.3rem, 16vw, 3.5rem);
+  }
+
+  .lead,
+  .detail-card p,
+  .command-note,
+  .section-lead,
+  .tips-card p,
+  .file-meta dd {
+    font-size: 0.96rem;
+    line-height: 1.68;
+  }
+
+  .download-button,
+  .ghost-link,
+  .command-copy {
+    width: 100%;
+  }
+
+  .file-meta {
+    gap: 12px;
+  }
+
+  .command-head {
+    flex-direction: column;
+  }
+
+  .command-card {
+    padding: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .download-button,
+  .ghost-link,
+  .command-copy {
+    transition: none;
+  }
+}

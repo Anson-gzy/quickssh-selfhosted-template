@@ -1,0 +1,19 @@
+server {
+    listen 80;
+    server_name YOUR_DOMAIN_HERE;
+
+    root /var/www/quickssh;
+    index index.html;
+
+    location /download/ {
+        alias /var/www/quickssh/download/;
+        try_files $uri $uri/ =404;
+    }
+
+    location ^~ /pairing/ {
+        alias /home/quickssh/pairing-public/;
+        default_type application/json;
+        add_header Cache-Control "no-store";
+        try_files $uri =404;
+    }
+}
