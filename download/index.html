@@ -78,8 +78,9 @@
             <h2>先改占位符</h2>
             <p>
               把 `PAIR_SERVICE_HOST`、`PAIR_SERVICE_USER`、`PAIR_SERVICE_PASSWORD`、
-              `DEFAULT_BRIDGE_HOST`、`DEFAULT_BRIDGE_USER` 和 `PAIR_WEB_BASE`
-              替换成你自己的服务器配置。模板默认不会连任何真实服务器。
+              `DEFAULT_BRIDGE_HOST`、`DEFAULT_BRIDGE_USER`、`DEFAULT_BRIDGE_SSH_PORT` 和 `PAIR_WEB_BASE`
+              替换成你自己的服务器配置。配置完成后，远程模式选第一个选项时，
+              用户只需要输入这台服务器的密码。模板默认不会连任何真实服务器。
             </p>
           </article>
 
@@ -136,12 +137,12 @@
                 <div>
                   <p class="command-shell">mac 模式说明</p>
                   <p class="command-note">
-                    默认桥接只是“由你部署时预设的桥接”，不是内建到仓库里的真实服务器。
+                    第一个远程选项会使用你在脚本顶部配置好的服务器，并且只要求用户输入密码；第二个选项才会要求手动输入 host / user / port / password。
                   </p>
                 </div>
               </div>
               <pre class="command-block"><code>1. Local mode：开启本机 SSH，生成 4 位本地配对码。</code></pre>
-              <pre class="command-block"><code>2. Remote mode：选择“站点默认桥接”或“我自己的桥接”，再生成 4 位远程配对码。</code></pre>
+              <pre class="command-block"><code>2. Remote mode：选择“Use my configured server (password only)”时，只输入你自己服务器的密码；选择“Enter another bridge server”时，才输入完整 bridge 信息。</code></pre>
               <pre class="command-block"><code>4. Receive mode：输入 4 位码自动识别目标；如果是远程配对，再输入对应桥接密码。</code></pre>
             </article>
           </div>

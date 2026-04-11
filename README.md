@@ -35,6 +35,7 @@ Open `download/one_click_ssh_mac.command` and replace the placeholders in the co
 - `PAIR_SERVICE_PASSWORD`
 - `DEFAULT_BRIDGE_HOST`
 - `DEFAULT_BRIDGE_USER`
+- `DEFAULT_BRIDGE_SSH_PORT`
 - `PAIR_WEB_BASE`
 
 Recommended setup:
@@ -42,12 +43,23 @@ Recommended setup:
 - `PAIR_SERVICE_*`
   Use a restricted SSH account that can upload and delete JSON files inside your public pairing directory.
 - `DEFAULT_BRIDGE_*`
-  Use the default bridge server you want the deployed page to offer as the "default bridge" option.
+  Use the bridge server you own and want the deployed page to offer as option 1.
+  After these values are filled, users can choose `Use my configured server (password only)` and enter only the bridge password at runtime.
+  The password is intentionally not stored in the public repository.
 - `PAIR_WEB_BASE`
   Point this to your public pairing URL, for example:
   `https://your-domain.example/pairing`
 
 If you do not replace the placeholders, the mac helper will stop with a configuration error instead of trying to connect anywhere.
+
+### Remote mode options
+
+The mac helper keeps two remote paths:
+
+- `Use my configured server (password only)`
+  Uses your configured `DEFAULT_BRIDGE_HOST`, `DEFAULT_BRIDGE_USER`, and `DEFAULT_BRIDGE_SSH_PORT`; the user only types the server password.
+- `Enter another bridge server`
+  Prompts for host, user, port, and password for a one-off bridge.
 
 ### How the first download command works
 
@@ -144,6 +156,7 @@ They can be the same account, but keeping them separate is safer if you want str
 - `PAIR_SERVICE_PASSWORD`
 - `DEFAULT_BRIDGE_HOST`
 - `DEFAULT_BRIDGE_USER`
+- `DEFAULT_BRIDGE_SSH_PORT`
 - `PAIR_WEB_BASE`
 
 推荐理解方式：
@@ -151,12 +164,23 @@ They can be the same account, but keeping them separate is safer if you want str
 - `PAIR_SERVICE_*`
   这是“配对记录服务”用的 SSH 账号，它负责上传和删除 `pairing-public/` 里的 JSON 文件
 - `DEFAULT_BRIDGE_*`
-  这是你想让网页默认提供的桥接服务器
+  这是你自己的默认桥接服务器，也就是 mac 远程模式里第一个选项会使用的服务器。
+  填好后，用户选择 `Use my configured server (password only)` 时，只需要在运行时输入这台服务器的密码。
+  密码不会写进公开仓库。
 - `PAIR_WEB_BASE`
   这是公网访问配对 JSON 的地址，例如：
   `https://your-domain.example/pairing`
 
 如果你没有把这些占位符改掉，mac helper 会直接提示“模板尚未配置完成”，而不是偷偷去连接任何服务器。
+
+### 远程模式的两个选项
+
+mac helper 保留了两条远程连接路径：
+
+- `Use my configured server (password only)`
+  使用你在 `DEFAULT_BRIDGE_HOST`、`DEFAULT_BRIDGE_USER`、`DEFAULT_BRIDGE_SSH_PORT` 中配置好的服务器；用户只需要输入这台服务器的密码。
+- `Enter another bridge server`
+  临时输入另一台 bridge 的 host、user、port 和 password。
 
 ### 为什么首条下载命令不会再走原来的服务器
 

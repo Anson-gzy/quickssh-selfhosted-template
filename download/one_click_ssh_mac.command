@@ -10,6 +10,9 @@ case "${SCRIPT_NAME}" in
 esac
 
 LOCAL_SSH_PORT=22
+# Self-hosting configuration:
+# Fill DEFAULT_BRIDGE_* with your own bridge server. Remote mode option 1 will
+# then use that server and ask the user for only the bridge password at runtime.
 PAIR_SERVICE_HOST="YOUR_PAIR_SERVICE_HOST"
 PAIR_SERVICE_USER="YOUR_PAIR_SERVICE_USER"
 PAIR_SERVICE_SSH_PORT=22
@@ -228,7 +231,7 @@ usage() {
   echo "    Enable local SSH, create a 4-digit pairing code, and wait for a local receiver."
   echo
   echo "  ${DISPLAY_NAME} remote"
-  echo "    Enable local SSH if needed, then choose the deployment default bridge or your own bridge before waiting."
+  echo "    Enable local SSH if needed, then use your configured server with password-only input or enter another bridge."
   echo
   echo "  ${DISPLAY_NAME} receive"
   echo "    Choose local or remote receive mode, enter the 4-digit pairing code, and connect automatically."
@@ -399,8 +402,8 @@ choose_remote_bridge() {
   SELECTED_BRIDGE_PORT=""
   SELECTED_BRIDGE_PASSWORD=""
 
-  echo "1. Use the default bridge configured by this deployment"
-  echo "2. Use my own bridge"
+  echo "1. Use my configured server (password only)"
+  echo "2. Enter another bridge server"
   echo
   read -r "?Select bridge [1-2]: " choice
 
@@ -410,12 +413,12 @@ choose_remote_bridge() {
         print_selfhost_config_hint
         return 1
       fi
-      bridge_password="$(read_secret "Default bridge password: ")"
+      bridge_password="$(read_secret "Configured server password: ")"
       if [[ -z "$bridge_password" ]]; then
-        echo "[ERROR] The default bridge password cannot be empty."
+        echo "[ERROR] The configured server password cannot be empty."
         return 1
       fi
-      echo "[OK] Default bridge password received."
+      echo "[OK] Configured server password received."
       SELECTED_BRIDGE_KIND="default"
       SELECTED_BRIDGE_HOST="${DEFAULT_BRIDGE_HOST}"
       SELECTED_BRIDGE_USER="${DEFAULT_BRIDGE_USER}"
@@ -1040,7 +1043,7 @@ receive_mode() {
     fi
 
     if [[ "$bridge_kind" == "default" ]]; then
-      bridge_password="$(read_secret "Default bridge password: ")"
+      bridge_password="$(read_secret "Configured server password: ")"
     else
       bridge_password="$(read_secret "Bridge password for ${bridge_user}@${bridge_host}: ")"
     fi
@@ -1090,9 +1093,9 @@ info_mode() {
   echo "Version    : $(ssh -V 2>&1)"
   echo "Pairing    : ${PAIR_WEB_BASE}"
   if default_bridge_configured; then
-    echo "Default    : ${DEFAULT_BRIDGE_USER}@${DEFAULT_BRIDGE_HOST}:${DEFAULT_BRIDGE_SSH_PORT}"
+    echo "Configured : ${DEFAULT_BRIDGE_USER}@${DEFAULT_BRIDGE_HOST}:${DEFAULT_BRIDGE_SSH_PORT}"
   else
-    echo "Default    : not configured yet"
+    echo "Configured : not configured yet"
   fi
   echo
 
