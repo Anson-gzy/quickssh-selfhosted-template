@@ -1,4 +1,4 @@
-# QuickSSH Self-Hosted Template
+# QuickSSH Download
 
 [中文说明](#中文说明) | [English](#english)
 
@@ -6,10 +6,9 @@
 
 ### What this repository is
 
-This repository is a self-hosted template for the QuickSSH download page and helper scripts.
+This repository contains the QuickSSH download page and helper scripts.
 
-It intentionally does **not** ship with any real bridge server, pairing server, domain, username, or password.
-All private defaults were removed and replaced with `YOUR_*` placeholders so you can wire the project to your own infrastructure.
+The macOS helper is wired to the built-in QuickSSH server (`eekqabw.cn`) with the low-privilege `pair` account. Remote mode first asks for the user's 5-digit ConneX member code and verifies it with the ConneX server; after Pro access is confirmed, the built-in bridge connects without a bridge password prompt.
 
 ### What is included
 
@@ -20,59 +19,47 @@ All private defaults were removed and replaced with `YOUR_*` placeholders so you
 - `download/styles.css`
   Page styles.
 - `download/one_click_ssh_mac.command`
-  The macOS helper with local pairing, remote pairing, receive mode, and local `quickssh` installation.
+  The macOS helper with local pairing, remote pairing, receive mode, and local `quick ssh` installation.
 - `download/one_click_ssh.bat`
   A generic Windows helper that asks the user for their own bridge details.
 - `deploy/nginx-site.conf.example`
   An example Nginx site config for `/download/` and `/pairing/`.
 
-### What you must configure before deployment
+### Current macOS server configuration
 
-Open `download/one_click_ssh_mac.command` and replace the placeholders in the configuration block near the top:
+`download/one_click_ssh_mac.command` is configured like this:
 
-- `PAIR_SERVICE_HOST`
-- `PAIR_SERVICE_USER`
-- `PAIR_SERVICE_PASSWORD`
-- `DEFAULT_BRIDGE_HOST`
-- `DEFAULT_BRIDGE_USER`
-- `DEFAULT_BRIDGE_SSH_PORT`
-- `PAIR_WEB_BASE`
+- `PAIR_SERVICE_HOST`: built-in QuickSSH server
+- `PAIR_SERVICE_USER`: restricted pairing account
+- `PAIR_SERVICE_PASSWORD`: built-in pairing credential used by the helper
+- `DEFAULT_BRIDGE_HOST`: built-in QuickSSH server
+- `DEFAULT_BRIDGE_USER`: restricted pairing account
+- `DEFAULT_BRIDGE_SSH_PORT`: `22`
+- `DEFAULT_BRIDGE_PASSWORD`: built-in bridge credential used by the helper after member-code verification
+- `QUICKSSH_MEMBERSHIP_API`: ConneX endpoint used to verify the 5-digit member code
+- `PAIR_WEB_BASE`: public `/pairing` URL
 
-Recommended setup:
-
-- `PAIR_SERVICE_*`
-  Use a restricted SSH account that can upload and delete JSON files inside your public pairing directory.
-- `DEFAULT_BRIDGE_*`
-  Use the bridge server you own and want the deployed page to offer as option 1.
-  After these values are filled, users can choose `Use my configured server (password only)` and enter only the bridge password at runtime.
-  The password is intentionally not stored in the public repository.
-- `PAIR_WEB_BASE`
-  Point this to your public pairing URL, for example:
-  `https://your-domain.example/pairing`
-
-If you do not replace the placeholders, the mac helper will stop with a configuration error instead of trying to connect anywhere.
+Remote mode only unlocks after the ConneX server confirms the member code belongs to a Pro account.
 
 ### Remote mode options
 
 The mac helper keeps two remote paths:
 
-- `Use my configured server (password only)`
-  Uses your configured `DEFAULT_BRIDGE_HOST`, `DEFAULT_BRIDGE_USER`, and `DEFAULT_BRIDGE_SSH_PORT`; the user only types the server password.
+- `Use built-in server (no bridge password prompt)`
+  Uses your configured `DEFAULT_BRIDGE_HOST`, `DEFAULT_BRIDGE_USER`, and `DEFAULT_BRIDGE_SSH_PORT` after the 5-digit ConneX member code passes Pro verification.
 - `Enter another bridge server`
   Prompts for host, user, port, and password for a one-off bridge.
 
 ### How the first download command works
-
-After deployment, the page does **not** hardcode this author's server.
 
 `download/download.js` builds the bootstrap commands from `window.location.origin`, so:
 
 - if you deploy the site at `https://your-domain.example/download/`
 - the copied command will automatically download from `https://your-domain.example/...`
 
-That means the initial bootstrap download runs through **your** server, not the original private server.
+That means the initial bootstrap download runs through the domain where you deploy this page.
 
-### How to deploy on your own server
+### How to deploy or retarget the server
 
 1. Upload the contents of `download/` to a public web root such as:
    `/var/www/quickssh/download/`
@@ -104,7 +91,7 @@ They can be the same account, but keeping them separate is safer if you want str
 
 ### Typical deployment checklist
 
-1. Replace the `YOUR_*` placeholders in `download/one_click_ssh_mac.command`
+1. Confirm the built-in server values in `download/one_click_ssh_mac.command`, or update them if you are retargeting the helper.
 2. Review `download/index.html` copy if you want your own product wording
 3. Upload `download/`
 4. Configure `/pairing/`
@@ -113,14 +100,14 @@ They can be the same account, but keeping them separate is safer if you want str
    - `https://your-domain.example/download/one_click_ssh_mac.command`
    - `https://your-domain.example/download/one_click_ssh.bat`
 6. Run the copied mac bootstrap command
-7. Confirm the first run installs `quickssh`
-8. Confirm `quickssh` works in a new terminal session
+7. Confirm the first run installs `quick ssh`
+8. Confirm `quick ssh` works in a new terminal session
 
 ### Notes
 
 - The mac helper still needs network access when it actually uses pairing or reverse tunnels.
 - The Windows helper is intentionally generic and expects the user to enter their own bridge information.
-- This repository is a template, not a production-ready managed service.
+- Remote QuickSSH is gated by the 5-digit ConneX member code. The built-in bridge no longer asks users to type the bridge password.
 
 ---
 
@@ -128,9 +115,9 @@ They can be the same account, but keeping them separate is safer if you want str
 
 ### 这个仓库是什么
 
-这是一个 QuickSSH 下载页和 helper 脚本的自托管模板仓库。
+这是 QuickSSH 下载页和 helper 脚本仓库。
 
-仓库里已经主动去掉了所有真实的桥接服务器、配对服务、域名、用户名和密码，统一换成了 `YOUR_*` 占位符，避免别人直接连到原作者的私有服务器。
+macOS helper 已接入内置 QuickSSH 服务器（`eekqabw.cn`）和低权限 `pair` 账号。远程模式会先要求输入 5 位 ConneX 会员代码，并连接 ConneX 服务器校验；确认是 Pro 后，内置 bridge 会直接连接，不再让用户输入 bridge 密码。
 
 ### 仓库里有什么
 
@@ -141,50 +128,36 @@ They can be the same account, but keeping them separate is safer if you want str
 - `download/styles.css`
   页面样式
 - `download/one_click_ssh_mac.command`
-  macOS helper，包含本地配对、远程配对、接收模式，以及本地 `quickssh` 安装逻辑
+  macOS helper，包含本地配对、远程配对、接收模式，以及本地 `quick ssh` 安装逻辑
 - `download/one_click_ssh.bat`
   通用 Windows helper，默认让用户自己输入 bridge 信息
 - `deploy/nginx-site.conf.example`
   `/download/` 和 `/pairing/` 的 Nginx 示例配置
 
-### 部署前必须改哪些地方
+### 当前 macOS 服务器配置
 
-先打开 `download/one_click_ssh_mac.command`，修改顶部配置块里的这些值：
+`download/one_click_ssh_mac.command` 已配置为：
 
-- `PAIR_SERVICE_HOST`
-- `PAIR_SERVICE_USER`
-- `PAIR_SERVICE_PASSWORD`
-- `DEFAULT_BRIDGE_HOST`
-- `DEFAULT_BRIDGE_USER`
-- `DEFAULT_BRIDGE_SSH_PORT`
-- `PAIR_WEB_BASE`
+- `PAIR_SERVICE_HOST`：内置 QuickSSH 服务器
+- `PAIR_SERVICE_USER`：低权限配对账号
+- `PAIR_SERVICE_PASSWORD`：helper 使用的内置配对凭据
+- `DEFAULT_BRIDGE_HOST`：内置 QuickSSH 服务器
+- `DEFAULT_BRIDGE_USER`：低权限配对账号
+- `DEFAULT_BRIDGE_SSH_PORT`：`22`
+- `DEFAULT_BRIDGE_PASSWORD`：会员代码校验通过后由 helper 使用的内置 bridge 凭据
+- `QUICKSSH_MEMBERSHIP_API`：用于校验 5 位会员代码的 ConneX 接口
+- `PAIR_WEB_BASE`：公网 `/pairing` 地址
 
-推荐理解方式：
-
-- `PAIR_SERVICE_*`
-  这是“配对记录服务”用的 SSH 账号，它负责上传和删除 `pairing-public/` 里的 JSON 文件
-- `DEFAULT_BRIDGE_*`
-  这是你自己的默认桥接服务器，也就是 mac 远程模式里第一个选项会使用的服务器。
-  填好后，用户选择 `Use my configured server (password only)` 时，只需要在运行时输入这台服务器的密码。
-  密码不会写进公开仓库。
-- `PAIR_WEB_BASE`
-  这是公网访问配对 JSON 的地址，例如：
-  `https://your-domain.example/pairing`
-
-如果你没有把这些占位符改掉，mac helper 会直接提示“模板尚未配置完成”，而不是偷偷去连接任何服务器。
+远程模式只有在 ConneX 服务器确认该会员代码属于 Pro 账户后才会继续。
 
 ### 远程模式的两个选项
 
 mac helper 保留了两条远程连接路径：
 
-- `Use my configured server (password only)`
-  使用你在 `DEFAULT_BRIDGE_HOST`、`DEFAULT_BRIDGE_USER`、`DEFAULT_BRIDGE_SSH_PORT` 中配置好的服务器；用户只需要输入这台服务器的密码。
+- `Use built-in server (no bridge password prompt)`
+  输入 5 位 ConneX 会员代码并通过 Pro 校验后，使用 `DEFAULT_BRIDGE_HOST`、`DEFAULT_BRIDGE_USER`、`DEFAULT_BRIDGE_SSH_PORT` 中配置好的内置服务器。
 - `Enter another bridge server`
   临时输入另一台 bridge 的 host、user、port 和 password。
-
-### 为什么首条下载命令不会再走原来的服务器
-
-部署后，页面不会写死原作者的域名。
 
 `download/download.js` 会根据 `window.location.origin` 动态拼接下载命令，所以：
 
@@ -192,9 +165,9 @@ mac helper 保留了两条远程连接路径：
 - 用户从页面复制出来的命令，就会自动下载：
   `https://your-domain.example/...`
 
-也就是说，第一次 bootstrap 下载走的是**你自己的服务器**，不会再经过原来的私有站点。
+也就是说，第一次 bootstrap 下载走的是你部署这个页面的域名。
 
-### 怎么部署到你自己的服务器
+### 怎么部署或切换服务器
 
 1. 把 `download/` 目录上传到你的站点目录，例如：
    `/var/www/quickssh/download/`
@@ -226,7 +199,7 @@ Nginx 示例文件在：
 
 ### 一次完整部署的检查清单
 
-1. 替换 `download/one_click_ssh_mac.command` 中的 `YOUR_*` 占位符
+1. 确认 `download/one_click_ssh_mac.command` 里的内置服务器配置；如果要切换服务器，再改这些值
 2. 如果需要，调整 `download/index.html` 里的文案
 3. 上传 `download/`
 4. 配好 `/pairing/`
@@ -235,11 +208,11 @@ Nginx 示例文件在：
    - `https://your-domain.example/download/one_click_ssh_mac.command`
    - `https://your-domain.example/download/one_click_ssh.bat`
 6. 从页面复制 mac 启动命令运行一次
-7. 确认第一次运行后已安装 `quickssh`
-8. 新开一个终端，确认直接输入 `quickssh` 能启动
+7. 确认第一次运行后已安装 `quick ssh`
+8. 新开一个终端，确认直接输入 `quick ssh` 能启动
 
 ### 备注
 
 - mac helper 在真正建立配对或反向隧道时，仍然需要访问你的网络服务
 - Windows helper 保持通用模板风格，默认让使用者自己输入 bridge 信息
-- 这个仓库是模板，不是带托管后台的现成 SaaS
+- 远程 QuickSSH 通过 5 位 ConneX 会员代码控制权限；内置 bridge 不再要求用户手动输入 bridge 密码

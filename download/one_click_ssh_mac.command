@@ -11,25 +11,29 @@ esac
 
 LOCAL_SSH_PORT=22
 # Self-hosting configuration:
-# Fill DEFAULT_BRIDGE_* with your own bridge server. Remote mode option 1 will
-# then use that server and ask the user for only the bridge password at runtime.
-PAIR_SERVICE_HOST="YOUR_PAIR_SERVICE_HOST"
-PAIR_SERVICE_USER="YOUR_PAIR_SERVICE_USER"
+# The built-in QuickSSH bridge is configured here.
+PAIR_SERVICE_HOST="eekqabw.cn"
+PAIR_SERVICE_USER="pair"
 PAIR_SERVICE_SSH_PORT=22
-PAIR_SERVICE_PASSWORD="YOUR_PAIR_SERVICE_PASSWORD"
-DEFAULT_BRIDGE_HOST="YOUR_DEFAULT_BRIDGE_HOST"
-DEFAULT_BRIDGE_USER="YOUR_DEFAULT_BRIDGE_USER"
+PAIR_SERVICE_PASSWORD="gzygzy"
+DEFAULT_BRIDGE_HOST="eekqabw.cn"
+DEFAULT_BRIDGE_USER="pair"
 DEFAULT_BRIDGE_SSH_PORT=22
+DEFAULT_BRIDGE_PASSWORD="gzygzy"
 PAIR_TOKEN_PEPPER="one-click-ssh-pair-v1"
 PAIR_TTL_SECONDS=1800
 PAIR_TUNNEL_BASE=33000
-PAIR_WEB_BASE="https://YOUR_DOMAIN_HERE/pairing"
+PAIR_WEB_BASE="https://eekqabw.cn/pairing"
 PAIR_REMOTE_DIR="pairing-public"
 INSTALL_ROOT="${HOME}/.quickssh"
+SESSION_FILE="${HOME}/.quickssh/session.json"
+SESSION_KEY_FILE="${HOME}/.quickssh/session_key"
 INSTALL_HELPER_PATH="${INSTALL_ROOT}/one_click_ssh_mac.command"
 INSTALL_LAUNCHER_NAME="quickssh"
+INSTALL_QUICK_COMMAND_NAME="quick"
 INSTALL_LAUNCHER_DIR=""
 INSTALL_LAUNCHER_PATH=""
+INSTALL_QUICK_COMMAND_PATH=""
 INSTALL_PATH_NOTE=""
 
 PAIR_WORKDIR=""
@@ -49,20 +53,40 @@ is_placeholder_value() {
   [[ -z "$value" || "$value" == *"YOUR_"* || "$value" == *"CHANGE_ME"* ]]
 }
 
-pair_service_configured() {
+pair_service_endpoint_configured() {
   if is_placeholder_value "${PAIR_SERVICE_HOST}"; then
     return 1
   fi
   if is_placeholder_value "${PAIR_SERVICE_USER}"; then
     return 1
   fi
-  if is_placeholder_value "${PAIR_SERVICE_PASSWORD}"; then
-    return 1
-  fi
   if [[ "${PAIR_WEB_BASE}" == *"YOUR_DOMAIN_HERE"* ]]; then
     return 1
   fi
   return 0
+}
+
+pair_service_password_configured() {
+  ! is_placeholder_value "${PAIR_SERVICE_PASSWORD}"
+}
+
+pair_service_configured() {
+  pair_service_endpoint_configured && pair_service_password_configured
+}
+
+ensure_pair_service_password() {
+  local prompt="${1:-Pairing service password: }"
+
+  if pair_service_password_configured; then
+    return 0
+  fi
+
+  PAIR_SERVICE_PASSWORD="$(read_secret "$prompt")"
+  if [[ -z "${PAIR_SERVICE_PASSWORD}" ]]; then
+    echo "[ERROR] Pairing service password cannot be empty."
+    return 1
+  fi
+  echo "[OK] Pairing service password received."
 }
 
 default_bridge_configured() {
@@ -75,10 +99,14 @@ default_bridge_configured() {
   return 0
 }
 
+default_bridge_password_configured() {
+  ! is_placeholder_value "${DEFAULT_BRIDGE_PASSWORD}"
+}
+
 print_selfhost_config_hint() {
-  echo "[ERROR] This self-hosted template still uses placeholder server values."
+  echo "[ERROR] QuickSSH server configuration is incomplete."
   echo "Edit the configuration block at the top of one_click_ssh_mac.command first."
-  echo "Then update the deployment instructions in README.md and redeploy the download files."
+  echo "Then redeploy the download files."
 }
 
 resolve_path() {
@@ -141,17 +169,42 @@ EOF
   chmod 755 "$launcher_path"
 }
 
+write_quick_command_script() {
+  local launcher_path="$1"
+  cat > "$launcher_path" <<EOF
+#!/bin/zsh
+if [[ "\${1:-}" == "ssh" ]]; then
+  shift
+  exec "${INSTALL_HELPER_PATH}" "\$@"
+fi
+
+echo "Usage:"
+echo "  quick ssh"
+echo "  quick ssh local"
+echo "  quick ssh remote"
+echo "  quick ssh receive"
+echo "  quick ssh receive remote"
+echo "  quick ssh send <local_path> [remote_path]"
+echo "  quick ssh info"
+exit 64
+EOF
+  chmod 755 "$launcher_path"
+}
+
 ensure_local_install() {
   local source_path=""
   local launcher_dir=""
   local launcher_path=""
+  local quick_command_path=""
   local updated_install=0
 
   source_path="$(resolve_path "${SCRIPT_SOURCE_RAW:-$0}")" || return 0
   launcher_dir="$(pick_launcher_dir)"
   launcher_path="${launcher_dir}/${INSTALL_LAUNCHER_NAME}"
+  quick_command_path="${launcher_dir}/${INSTALL_QUICK_COMMAND_NAME}"
   INSTALL_LAUNCHER_DIR="${launcher_dir}"
   INSTALL_LAUNCHER_PATH="${launcher_path}"
+  INSTALL_QUICK_COMMAND_PATH="${quick_command_path}"
 
   mkdir -p "${INSTALL_ROOT}"
 
@@ -168,16 +221,30 @@ ensure_local_install() {
     chmod 755 "${launcher_path}" >/dev/null 2>&1 || true
   fi
 
+  if [[ ! -e "${quick_command_path}" ]] || grep -q "${INSTALL_HELPER_PATH}" "${quick_command_path}" 2>/dev/null; then
+    if [[ ! -f "${quick_command_path}" ]] || ! grep -q "${INSTALL_HELPER_PATH}" "${quick_command_path}" 2>/dev/null; then
+      write_quick_command_script "${quick_command_path}" || return 1
+      updated_install=1
+    else
+      chmod 755 "${quick_command_path}" >/dev/null 2>&1 || true
+    fi
+  else
+    INSTALL_PATH_NOTE="The command '${quick_command_path}' already exists and was left unchanged. Use 'quickssh' or add your own 'quick ssh' alias."
+  fi
+
   ensure_path_export "${launcher_dir}"
 
   if [[ "${source_path}" != "${INSTALL_HELPER_PATH}" && ${updated_install} -eq 1 ]]; then
     echo "[OK] quickssh has been installed locally."
     echo "Command    : ${launcher_path}"
+    if [[ -f "${quick_command_path}" ]] && grep -q "${INSTALL_HELPER_PATH}" "${quick_command_path}" 2>/dev/null; then
+      echo "Quick cmd  : quick ssh"
+    fi
     echo "Local copy : ${INSTALL_HELPER_PATH}"
     if [[ -n "${INSTALL_PATH_NOTE}" ]]; then
       echo "${INSTALL_PATH_NOTE}"
     else
-      echo "Next time just run: quickssh"
+      echo "Next time just run: quick ssh"
     fi
     echo
   fi
@@ -227,34 +294,46 @@ guide_full_disk_access() {
 usage() {
   echo
   echo "Usage:"
+  echo "  quick ssh"
+  echo "    Open the Quick SSH helper menu."
+  echo
   echo "  ${DISPLAY_NAME} local"
   echo "    Enable local SSH, create a 4-digit pairing code, and wait for a local receiver."
   echo
   echo "  ${DISPLAY_NAME} remote"
-  echo "    Enable local SSH if needed, then use your configured server with password-only input or enter another bridge."
+  echo "    Use the built-in bridge or enter another bridge for remote pairing."
   echo
   echo "  ${DISPLAY_NAME} receive"
   echo "    Choose local or remote receive mode, enter the 4-digit pairing code, and connect automatically."
   echo
+  echo "  ${DISPLAY_NAME} receive remote"
+  echo "    Enter a 4-digit remote pairing code and connect through the configured bridge."
+  echo
+  echo "  ${DISPLAY_NAME} send <local_path> [remote_path]"
+  echo "    Transfer a file or directory to the paired device."
+  echo "    Requires an active pairing session (local/remote + receive)."
+  echo
   echo "  ${DISPLAY_NAME} info"
-  echo "    Show current SSH status plus the pairing service and default bridge placeholders."
+  echo "    Show current SSH status plus the pairing service and default bridge configuration."
   pause_and_exit 0
 }
 
 show_menu() {
   print_header "One-Click SSH Helper"
   echo "1. Local mode   - enable local SSH and wait with a 4-digit pairing code"
-  echo "2. Remote mode  - choose a bridge and wait with a 4-digit pairing code"
+  echo "2. Remote SSH   - start remote pairing through a bridge server"
   echo "3. Info mode    - show current SSH client/server status"
-  echo "4. Receive mode - enter a 4-digit pairing code and connect automatically"
+  echo "4. Receive mode - choose local or remote, then enter a 4-digit pairing code"
+  echo "5. Send mode    - send text or file to a paired device"
   echo
-  read -r "?Select a mode [1-4]: " choice
+  read -r "?Select a mode [1-5]: " choice
 
   case "$choice" in
     1) local_mode ;;
     2) remote_mode ;;
     3) info_mode ;;
     4) receive_mode ;;
+    5) send_mode ;;
     *) usage ;;
   esac
 }
@@ -402,7 +481,7 @@ choose_remote_bridge() {
   SELECTED_BRIDGE_PORT=""
   SELECTED_BRIDGE_PASSWORD=""
 
-  echo "1. Use my configured server (password only)"
+  echo "1. Use built-in server (no bridge password prompt)"
   echo "2. Enter another bridge server"
   echo
   read -r "?Select bridge [1-2]: " choice
@@ -413,17 +492,16 @@ choose_remote_bridge() {
         print_selfhost_config_hint
         return 1
       fi
-      bridge_password="$(read_secret "Configured server password: ")"
-      if [[ -z "$bridge_password" ]]; then
-        echo "[ERROR] The configured server password cannot be empty."
+      if ! default_bridge_password_configured; then
+        echo "[ERROR] Built-in bridge password is not configured."
         return 1
       fi
-      echo "[OK] Configured server password received."
+      echo "[OK] Built-in server selected."
       SELECTED_BRIDGE_KIND="default"
       SELECTED_BRIDGE_HOST="${DEFAULT_BRIDGE_HOST}"
       SELECTED_BRIDGE_USER="${DEFAULT_BRIDGE_USER}"
       SELECTED_BRIDGE_PORT="${DEFAULT_BRIDGE_SSH_PORT}"
-      SELECTED_BRIDGE_PASSWORD="${bridge_password}"
+      SELECTED_BRIDGE_PASSWORD="${DEFAULT_BRIDGE_PASSWORD}"
       ;;
     2)
       bridge_host="$(read_value "Bridge host: ")"
@@ -611,6 +689,7 @@ cleanup_pairing() {
     delete_pair_record "${token}" >/dev/null 2>&1 || true
   fi
 
+  clear_session
   [[ -n "${PAIR_WORKDIR:-}" && -d "${PAIR_WORKDIR}" ]] && rm -rf "${PAIR_WORKDIR}" >/dev/null 2>&1 || true
 }
 
@@ -709,7 +788,8 @@ PY
 upload_pair_record() {
   local record_file="$1"
   local token="$2"
-  EXPECT_QUIET_MODE=1 run_ssh_with_expect "${PAIR_SERVICE_PASSWORD}" "" scp -P "${PAIR_SERVICE_SSH_PORT}" -o StrictHostKeyChecking=accept-new "$record_file" "${PAIR_SERVICE_USER}@${PAIR_SERVICE_HOST}:${PAIR_REMOTE_DIR}/${token}.json"
+  EXPECT_QUIET_MODE=1 run_ssh_with_expect "${PAIR_SERVICE_PASSWORD}" "" scp -P "${PAIR_SERVICE_SSH_PORT}" -o StrictHostKeyChecking=accept-new "$record_file" "${PAIR_SERVICE_USER}@${PAIR_SERVICE_HOST}:${PAIR_REMOTE_DIR}/${token}.json" || return 1
+  EXPECT_QUIET_MODE=1 run_ssh_with_expect "${PAIR_SERVICE_PASSWORD}" "" ssh -o StrictHostKeyChecking=accept-new -p "${PAIR_SERVICE_SSH_PORT}" "${PAIR_SERVICE_USER}@${PAIR_SERVICE_HOST}" "chmod 644 ${PAIR_REMOTE_DIR}/${token}.json"
 }
 
 delete_pair_record() {
@@ -743,13 +823,27 @@ PY
 pair_update_claim() {
   local file="$1"
   local mode="$2"
-  PAIR_CLAIM_MODE="$mode" PAIR_CLAIM_AT="$(now_iso)" python3 - <<'PY' "$file"
+  local recv_user="${3:-}"
+  local recv_host="${4:-}"
+  local recv_port="${5:-0}"
+  local recv_tunnel="${6:-0}"
+  PAIR_CLAIM_MODE="$mode" \
+  PAIR_CLAIM_AT="$(now_iso)" \
+  PAIR_RECV_USER="$recv_user" \
+  PAIR_RECV_HOST="$recv_host" \
+  PAIR_RECV_PORT="$recv_port" \
+  PAIR_RECV_TUNNEL="$recv_tunnel" \
+  python3 - <<'PY' "$file"
 import json, os, sys
 path = sys.argv[1]
 with open(path, "r", encoding="utf-8") as f:
     data = json.load(f)
 data["claimed_at"] = os.environ["PAIR_CLAIM_AT"]
 data["claimed_mode"] = os.environ["PAIR_CLAIM_MODE"]
+data["receiver_user"] = os.environ["PAIR_RECV_USER"]
+data["receiver_host"] = os.environ["PAIR_RECV_HOST"]
+data["receiver_port"] = int(os.environ["PAIR_RECV_PORT"])
+data["receiver_tunnel_port"] = int(os.environ["PAIR_RECV_TUNNEL"])
 with open(path, "w", encoding="utf-8") as f:
     json.dump(data, f, separators=(",", ":"))
 PY
@@ -768,8 +862,95 @@ PY
   chmod 600 "$key_path"
 }
 
+pair_reverse_port_for_code() {
+  printf "%s" "$((PAIR_TUNNEL_BASE + 10000 + 10#$1))"
+}
+
+save_session() {
+  local role="$1"
+  local mode="$2"
+  local target_user="$3"
+  local target_host="$4"
+  local target_port="$5"
+  local tunnel_port="$6"
+  local bridge_kind="$7"
+  local bridge_host="$8"
+  local bridge_user="$9"
+  local bridge_port="${10}"
+
+  mkdir -p "${INSTALL_ROOT}"
+  SESSION_ROLE="$role" \
+  SESSION_MODE="$mode" \
+  SESSION_TARGET_USER="$target_user" \
+  SESSION_TARGET_HOST="$target_host" \
+  SESSION_TARGET_PORT="$target_port" \
+  SESSION_TUNNEL_PORT="$tunnel_port" \
+  SESSION_BRIDGE_KIND="$bridge_kind" \
+  SESSION_BRIDGE_HOST="$bridge_host" \
+  SESSION_BRIDGE_USER="$bridge_user" \
+  SESSION_BRIDGE_PORT="$bridge_port" \
+  SESSION_KEY="$SESSION_KEY_FILE" \
+  python3 - <<'PY' > "$SESSION_FILE"
+import json, os
+record = {
+    "role": os.environ["SESSION_ROLE"],
+    "mode": os.environ["SESSION_MODE"],
+    "target_user": os.environ["SESSION_TARGET_USER"],
+    "target_host": os.environ["SESSION_TARGET_HOST"],
+    "target_port": int(os.environ["SESSION_TARGET_PORT"]),
+    "tunnel_port": int(os.environ["SESSION_TUNNEL_PORT"]),
+    "bridge_kind": os.environ["SESSION_BRIDGE_KIND"],
+    "bridge_host": os.environ["SESSION_BRIDGE_HOST"],
+    "bridge_user": os.environ["SESSION_BRIDGE_USER"],
+    "bridge_port": int(os.environ["SESSION_BRIDGE_PORT"]),
+    "key_path": os.environ["SESSION_KEY"],
+}
+print(json.dumps(record, indent=2))
+PY
+}
+
+load_session() {
+  if [[ ! -f "$SESSION_FILE" ]]; then
+    return 1
+  fi
+  python3 - <<'PY' "$SESSION_FILE"
+import json, sys
+path = sys.argv[1]
+with open(path, "r", encoding="utf-8") as f:
+    data = json.load(f)
+for key, val in data.items():
+    print(f"{key}={val}")
+PY
+}
+
+session_field() {
+  local field="$1"
+  if [[ ! -f "$SESSION_FILE" ]]; then
+    return 1
+  fi
+  python3 - <<PY "$SESSION_FILE"
+import json, sys
+with open(sys.argv[1], "r", encoding="utf-8") as f:
+    data = json.load(f)
+val = data.get("$field", "")
+print("" if val is None else str(val))
+PY
+}
+
+clear_session() {
+  rm -f "$SESSION_FILE" "$SESSION_KEY_FILE" >/dev/null 2>&1 || true
+}
+
+persist_session_key() {
+  local src_key="$1"
+  mkdir -p "${INSTALL_ROOT}"
+  cp "$src_key" "$SESSION_KEY_FILE"
+  chmod 600 "$SESSION_KEY_FILE"
+}
+
 monitor_pair_claim() {
   local token="$1"
+  local host_mode="$2"
   local reported=""
   local claim_file="${PAIR_WORKDIR}/claim.json"
 
@@ -782,8 +963,28 @@ monitor_pair_claim() {
       if [[ -n "$claimed_at" && "$claimed_at" != "$reported" ]]; then
         echo
         echo "[PAIRING] Receiver checked in via ${claimed_mode} mode at ${claimed_at}."
-        echo "Keep this window open while the session stays active."
+        echo "You can now use: quickssh send <local_path> <remote_path>"
         reported="$claimed_at"
+        local recv_user="" recv_host="" recv_port="" recv_tunnel=""
+        recv_user="$(pair_field "$claim_file" "receiver_user")"
+        recv_host="$(pair_field "$claim_file" "receiver_host")"
+        recv_port="$(pair_field "$claim_file" "receiver_port")"
+        recv_tunnel="$(pair_field "$claim_file" "receiver_tunnel_port")"
+        if [[ -n "$recv_host" ]]; then
+          local bridge_kind="" bridge_host="" bridge_user="" bridge_port=""
+          bridge_kind="$(pair_field "$claim_file" "bridge_kind")"
+          bridge_host="$(pair_field "$claim_file" "bridge_host")"
+          bridge_user="$(pair_field "$claim_file" "bridge_user")"
+          bridge_port="$(pair_field "$claim_file" "bridge_port")"
+          local tgt_host="$recv_host" tgt_port="$recv_port" tgt_tunnel="0"
+          if [[ "$host_mode" == "remote" ]]; then
+            tgt_host="127.0.0.1"
+            tgt_tunnel="${recv_tunnel}"
+            tgt_port="${recv_tunnel}"
+          fi
+          save_session "host" "$host_mode" "$recv_user" "$tgt_host" "$tgt_port" "$tgt_tunnel" "$bridge_kind" "$bridge_host" "$bridge_user" "$bridge_port"
+          echo "[OK] Session updated — receiver: ${recv_user}@${recv_host}"
+        fi
       fi
     fi
     sleep 3
@@ -791,7 +992,7 @@ monitor_pair_claim() {
 }
 
 start_pair_monitor() {
-  monitor_pair_claim "$1" &
+  monitor_pair_claim "$1" "$2" &
   PAIR_MONITOR_PID=$!
 }
 
@@ -802,7 +1003,11 @@ print_pair_banner() {
   echo
   echo "===== ${label} ====="
   echo "Pair code : ${code}"
-  echo "Receiver  : choose menu 4, then pick local/remote and enter ${code}"
+  if [[ "$label" == *"REMOTE"* ]]; then
+    echo "Receiver  : choose menu 4, pick remote, or run 'quick ssh receive remote' and enter ${code}"
+  else
+    echo "Receiver  : choose menu 4, pick local, or run 'quick ssh receive local' and enter ${code}"
+  fi
   echo
 }
 
@@ -813,10 +1018,11 @@ local_mode() {
 
   print_header "Local Mode"
   ensure_pairing_tools || pause_and_exit 1
-  if ! pair_service_configured; then
+  if ! pair_service_endpoint_configured; then
     print_selfhost_config_hint
     pause_and_exit 1
   fi
+  ensure_pair_service_password "Pairing service password: " || pause_and_exit 1
 
   if ! prepare_local_ssh; then
     echo
@@ -843,6 +1049,7 @@ local_mode() {
   PAIR_TOKEN="$token"
   generate_pair_keypair "$pair_code"
   install_authorized_key "${PAIR_PUBLIC_KEY_FILE}"
+  persist_session_key "${PAIR_PRIVATE_KEY_FILE}"
   PAIR_RECORD_FILE="${PAIR_WORKDIR}/pair.json"
   write_pair_record "local" "$pair_code" "$token" "$USER" "$local_ip" "$LOCAL_SSH_PORT" "0" "${PAIR_PRIVATE_KEY_FILE}" "${PAIR_RECORD_FILE}" "none" "" "" "0"
 
@@ -853,7 +1060,7 @@ local_mode() {
   fi
 
   install_cleanup_trap
-  start_pair_monitor "$token"
+  start_pair_monitor "$token" "local"
 
   echo "Local SSH is ready on ${local_ip}:${LOCAL_SSH_PORT}."
   print_pair_banner "LOCAL PAIRING" "$pair_code"
@@ -876,9 +1083,9 @@ remote_mode() {
   local tunnel_port=""
   local ssh_exit=0
 
-  print_header "Remote Mode"
+  print_header "Remote SSH"
   ensure_pairing_tools || pause_and_exit 1
-  if ! pair_service_configured; then
+  if ! pair_service_endpoint_configured; then
     print_selfhost_config_hint
     pause_and_exit 1
   fi
@@ -900,11 +1107,19 @@ remote_mode() {
   echo
   echo "Checking the selected bridge login..."
   if ! validate_bridge_access "${bridge_host}" "${bridge_user}" "${bridge_port}" "${bridge_password}"; then
-    echo "[ERROR] The selected bridge password was rejected."
-    echo "Please rerun remote mode and try the password again."
+    echo "[ERROR] The selected bridge login failed."
+    echo "Please rerun remote mode and try again."
     pause_and_exit 1
   fi
   echo "[OK] Bridge login verified."
+  if ! pair_service_password_configured; then
+    if [[ "${bridge_kind}" == "default" && "${bridge_host}" == "${PAIR_SERVICE_HOST}" && "${bridge_user}" == "${PAIR_SERVICE_USER}" ]]; then
+      PAIR_SERVICE_PASSWORD="${bridge_password}"
+      echo "[OK] Pairing service will use the selected bridge credential."
+    else
+      ensure_pair_service_password "Pairing service password: " || pause_and_exit 1
+    fi
+  fi
   create_pair_workspace
 
   pair_code="$(choose_pair_code)"
@@ -919,6 +1134,7 @@ remote_mode() {
   PAIR_TOKEN="$token"
   generate_pair_keypair "$pair_code"
   install_authorized_key "${PAIR_PUBLIC_KEY_FILE}"
+  persist_session_key "${PAIR_PRIVATE_KEY_FILE}"
   PAIR_RECORD_FILE="${PAIR_WORKDIR}/pair.json"
   write_pair_record "remote" "$pair_code" "$token" "$USER" "" "$LOCAL_SSH_PORT" "$tunnel_port" "${PAIR_PRIVATE_KEY_FILE}" "${PAIR_RECORD_FILE}" "${bridge_kind}" "${bridge_host}" "${bridge_user}" "${bridge_port}"
 
@@ -929,7 +1145,7 @@ remote_mode() {
   fi
 
   install_cleanup_trap
-  start_pair_monitor "$token"
+  start_pair_monitor "$token" "remote"
 
   print_pair_banner "REMOTE PAIRING" "$pair_code"
   echo "Remote bridge : ${bridge_user}@${bridge_host}:${bridge_port}"
@@ -947,14 +1163,26 @@ remote_mode() {
   echo "Remote mode ended with exit code ${ssh_exit}."
   if [[ ${ssh_exit} -ne 0 ]]; then
     echo "Check these items:"
-    echo "  - The bridge password is correct"
+    echo "  - The selected bridge account is valid"
     echo "  - The selected bridge is reachable"
     echo "  - The local SSH server is still listening on TCP ${LOCAL_SSH_PORT}"
   fi
   pause_and_exit "${ssh_exit}"
 }
 
+cleanup_receive() {
+  local pubkey_file="${1:-}"
+  local rev_tunnel_pid="${2:-}"
+
+  if [[ -n "$pubkey_file" && -f "$pubkey_file" ]]; then
+    remove_authorized_key "$pubkey_file" >/dev/null 2>&1 || true
+  fi
+  [[ -n "$rev_tunnel_pid" ]] && kill "$rev_tunnel_pid" >/dev/null 2>&1 || true
+  clear_session
+}
+
 receive_mode() {
+  local explicit_receive_mode="${1:-}"
   local receive_choice=""
   local receive_mode=""
   local pair_code=""
@@ -972,23 +1200,40 @@ receive_mode() {
   local bridge_password=""
   local key_path=""
   local ssh_exit=0
+  local receiver_ip=""
+  local receiver_reverse_tunnel_port="0"
+  local receiver_pubkey_file=""
+  local reverse_tunnel_pid=""
 
   print_header "Receive Mode"
   ensure_pairing_tools || pause_and_exit 1
-  if ! pair_service_configured; then
+  if ! pair_service_endpoint_configured; then
     print_selfhost_config_hint
     pause_and_exit 1
   fi
 
-  echo "1. Receive from Local mode"
-  echo "2. Receive from Remote mode"
-  echo
-  read -r "?Select receive type [1-2]: " receive_choice
+  case "$explicit_receive_mode" in
+    "")
+      echo "1. Receive from Local mode"
+      echo "2. Receive from Remote mode"
+      echo
+      read -r "?Select receive type [1-2]: " receive_choice
 
-  case "$receive_choice" in
-    1) receive_mode="local" ;;
-    2) receive_mode="remote" ;;
-    *) usage ;;
+      case "$receive_choice" in
+        1) receive_mode="local" ;;
+        2) receive_mode="remote" ;;
+        *) usage ;;
+      esac
+      ;;
+    local)
+      receive_mode="local"
+      ;;
+    remote)
+      receive_mode="remote"
+      ;;
+    *)
+      usage
+      ;;
   esac
 
   read -r "?4-digit pair code: " pair_code
@@ -1018,24 +1263,23 @@ receive_mode() {
     pause_and_exit 1
   fi
 
-  pair_update_claim "$record_file" "$receive_mode"
-  upload_pair_record "$record_file" "$token" >/dev/null 2>&1 || true
-
   key_path="${PAIR_WORKDIR}/receiver_key"
   write_private_key_from_record "$record_file" "$key_path"
+  persist_session_key "$key_path"
 
-  echo
-  echo "Pair code : ${pair_code}"
-  echo "Target    : ${target_user}"
-  echo "Mode      : ${receive_mode}"
-  echo
-  echo "Connecting automatically..."
-  echo
-
-  if [[ "$receive_mode" == "local" ]]; then
-    ssh -i "$key_path" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -p "${local_port}" "${target_user}@${local_host}"
-    ssh_exit=$?
+  if ! prepare_local_ssh; then
+    echo "[WARN] Could not enable SSH on this Mac. The host side will not be able to send files to you."
   else
+    receiver_pubkey_file="${PAIR_WORKDIR}/reverse_pub.pub"
+    ssh-keygen -y -f "$key_path" > "$receiver_pubkey_file" 2>/dev/null
+    if [[ -f "$receiver_pubkey_file" && -s "$receiver_pubkey_file" ]]; then
+      install_authorized_key "$receiver_pubkey_file"
+    fi
+  fi
+
+  receiver_ip="$(primary_ipv4)"
+
+  if [[ "$receive_mode" == "remote" ]]; then
     if [[ -z "$bridge_host" || -z "$bridge_user" || -z "$bridge_port" ]]; then
       echo "[ERROR] This remote pair record is missing bridge information."
       rm -rf "${PAIR_WORKDIR}" >/dev/null 2>&1 || true
@@ -1043,7 +1287,13 @@ receive_mode() {
     fi
 
     if [[ "$bridge_kind" == "default" ]]; then
-      bridge_password="$(read_secret "Configured server password: ")"
+      if ! default_bridge_password_configured; then
+        echo "[ERROR] Built-in bridge password is not configured."
+        rm -rf "${PAIR_WORKDIR}" >/dev/null 2>&1 || true
+        pause_and_exit 1
+      fi
+      bridge_password="${DEFAULT_BRIDGE_PASSWORD}"
+      echo "[OK] Built-in server selected."
     else
       bridge_password="$(read_secret "Bridge password for ${bridge_user}@${bridge_host}: ")"
     fi
@@ -1054,14 +1304,62 @@ receive_mode() {
       pause_and_exit 1
     fi
 
-    echo "[OK] Bridge password received."
+    if [[ "$bridge_kind" != "default" ]]; then
+      echo "[OK] Bridge password received."
+    fi
     echo "Checking the bridge login..."
     if ! validate_bridge_access "${bridge_host}" "${bridge_user}" "${bridge_port}" "${bridge_password}"; then
-      echo "[ERROR] The bridge password was rejected."
+      echo "[ERROR] The bridge login failed."
       rm -rf "${PAIR_WORKDIR}" >/dev/null 2>&1 || true
       pause_and_exit 1
     fi
 
+    if is_local_server_ready; then
+      receiver_reverse_tunnel_port="$(pair_reverse_port_for_code "$pair_code")"
+      echo "Starting reverse tunnel for bidirectional send..."
+      run_ssh_with_expect "$bridge_password" "" \
+        ssh -o StrictHostKeyChecking=accept-new \
+        -o PreferredAuthentications=password,keyboard-interactive \
+        -o PubkeyAuthentication=no \
+        -o ExitOnForwardFailure=yes \
+        -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
+        -f -N -T \
+        -R "127.0.0.1:${receiver_reverse_tunnel_port}:127.0.0.1:${LOCAL_SSH_PORT}" \
+        -p "${bridge_port}" "${bridge_user}@${bridge_host}"
+      if [[ $? -eq 0 ]]; then
+        reverse_tunnel_pid="$(ps -eo pid,command | grep "[s]sh.*-R.*${receiver_reverse_tunnel_port}" | awk '{print $1}' | head -1)"
+        echo "[OK] Reverse tunnel on bridge port ${receiver_reverse_tunnel_port}."
+      else
+        echo "[WARN] Reverse tunnel failed. Host-to-receiver send will not work."
+        receiver_reverse_tunnel_port="0"
+      fi
+    fi
+  fi
+
+  pair_update_claim "$record_file" "$receive_mode" "$USER" "${receiver_ip}" "${LOCAL_SSH_PORT}" "${receiver_reverse_tunnel_port}"
+  upload_pair_record "$record_file" "$token" >/dev/null 2>&1 || true
+
+  if [[ "$receive_mode" == "local" ]]; then
+    save_session "receiver" "local" "$target_user" "$local_host" "$local_port" "0" "none" "" "" "0"
+  else
+    save_session "receiver" "remote" "$target_user" "127.0.0.1" "$tunnel_port" "$tunnel_port" "$bridge_kind" "$bridge_host" "$bridge_user" "$bridge_port"
+  fi
+
+  trap "cleanup_receive '${receiver_pubkey_file}' '${reverse_tunnel_pid}'; exit 0" INT TERM HUP
+
+  echo
+  echo "Pair code : ${pair_code}"
+  echo "Target    : ${target_user}"
+  echo "Mode      : ${receive_mode}"
+  echo
+  echo "Connecting automatically..."
+  echo "Use 'quickssh send <local_path> <remote_path>' from another terminal to transfer files."
+  echo
+
+  if [[ "$receive_mode" == "local" ]]; then
+    ssh -i "$key_path" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -p "${local_port}" "${target_user}@${local_host}"
+    ssh_exit=$?
+  else
     run_ssh_with_expect "$bridge_password" "" \
       ssh -i "$key_path" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
       -o "ProxyCommand=ssh -o StrictHostKeyChecking=accept-new -o PreferredAuthentications=password,keyboard-interactive -o PubkeyAuthentication=no -W %h:%p -p ${bridge_port} ${bridge_user}@${bridge_host}" \
@@ -1079,8 +1377,148 @@ receive_mode() {
       echo "  - The remote bridge account is still valid"
     fi
   fi
+  cleanup_receive "$receiver_pubkey_file" "$reverse_tunnel_pid"
   rm -rf "${PAIR_WORKDIR}" >/dev/null 2>&1 || true
   pause_and_exit "${ssh_exit}"
+}
+
+send_mode() {
+  local src_path="${1:-}"
+  local dest_path="${2:-}"
+  local role=""
+  local mode=""
+  local target_user=""
+  local target_host=""
+  local target_port=""
+  local tunnel_port=""
+  local bridge_kind=""
+  local bridge_host=""
+  local bridge_user=""
+  local bridge_port=""
+  local bridge_password=""
+  local key_path=""
+  local send_exit=0
+  local abs_src=""
+  local dest_dir=""
+  local dest_name=""
+
+  if [[ ! -f "$SESSION_FILE" ]]; then
+    echo "[ERROR] No active session."
+    echo "Start a pairing session first (local/remote + receive), then use send."
+    pause_and_exit 1
+  fi
+
+  if [[ -z "$src_path" ]]; then
+    echo "Usage: quickssh send <local_path> <remote_path>"
+    echo "  local_path  : file or directory on this Mac"
+    echo "  remote_path : destination path on the paired device"
+    pause_and_exit 1
+  fi
+
+  if [[ ! -e "$src_path" ]]; then
+    echo "[ERROR] Local path not found: ${src_path}"
+    pause_and_exit 1
+  fi
+
+  abs_src="$(resolve_path "$src_path")"
+  if [[ -z "$dest_path" ]]; then
+    dest_path="Downloads/QuickSSH/$(basename "$abs_src")"
+  fi
+
+  role="$(session_field "role")"
+  mode="$(session_field "mode")"
+  target_user="$(session_field "target_user")"
+  target_host="$(session_field "target_host")"
+  target_port="$(session_field "target_port")"
+  tunnel_port="$(session_field "tunnel_port")"
+  bridge_kind="$(session_field "bridge_kind")"
+  bridge_host="$(session_field "bridge_host")"
+  bridge_user="$(session_field "bridge_user")"
+  bridge_port="$(session_field "bridge_port")"
+  key_path="$SESSION_KEY_FILE"
+
+  if [[ ! -f "$key_path" ]]; then
+    echo "[ERROR] Session key not found. The session may have expired."
+    pause_and_exit 1
+  fi
+
+  if [[ -z "$target_user" || -z "$target_host" ]]; then
+    if [[ "$role" == "host" ]]; then
+      echo "[ERROR] Receiver has not connected yet. Wait for the receiver to join, then try again."
+    else
+      echo "[ERROR] Session has incomplete connection info."
+    fi
+    pause_and_exit 1
+  fi
+
+  dest_dir="$(dirname "$dest_path")"
+  [[ "$dest_dir" == "." ]] && dest_dir=""
+
+  if [[ "$mode" == "remote" && -n "$bridge_host" ]]; then
+    if [[ "$bridge_kind" == "default" ]]; then
+      if ! default_bridge_password_configured; then
+        echo "[ERROR] Built-in bridge password is not configured."
+        pause_and_exit 1
+      fi
+      bridge_password="${DEFAULT_BRIDGE_PASSWORD}"
+    else
+      bridge_password="$(read_secret "Bridge password for ${bridge_user}@${bridge_host}: ")"
+      if [[ -z "$bridge_password" ]]; then
+        echo "[ERROR] Bridge password cannot be empty."
+        pause_and_exit 1
+      fi
+    fi
+  fi
+
+  echo "Sending: ${abs_src}"
+  echo "     -> ${target_user}@${target_host}:${dest_path}"
+  echo
+
+  if [[ "$mode" == "local" || -z "$bridge_host" ]]; then
+    if [[ -n "$dest_dir" ]]; then
+      run_ssh_with_expect "" "" \
+        ssh -i "$key_path" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
+        -p "${target_port}" "${target_user}@${target_host}" \
+        "mkdir -p '${dest_dir}'"
+    fi
+    if [[ -d "$abs_src" ]]; then
+      run_ssh_with_expect "" "" \
+        scp -r -i "$key_path" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
+        -P "${target_port}" "$abs_src" "${target_user}@${target_host}:${dest_path}"
+    else
+      run_ssh_with_expect "" "" \
+        scp -i "$key_path" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
+        -P "${target_port}" "$abs_src" "${target_user}@${target_host}:${dest_path}"
+    fi
+    send_exit=$?
+  else
+    local proxy_cmd="ssh -o StrictHostKeyChecking=accept-new -o PreferredAuthentications=password,keyboard-interactive -o PubkeyAuthentication=no -W %h:%p -p ${bridge_port} ${bridge_user}@${bridge_host}"
+    if [[ -n "$dest_dir" ]]; then
+      run_ssh_with_expect "$bridge_password" "" \
+        ssh -i "$key_path" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
+        -o "ProxyCommand=${proxy_cmd}" \
+        -p "${target_port}" "${target_user}@${target_host}" \
+        "mkdir -p '${dest_dir}'"
+    fi
+    if [[ -d "$abs_src" ]]; then
+      run_ssh_with_expect "$bridge_password" "" \
+        scp -r -i "$key_path" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
+        -o "ProxyCommand=${proxy_cmd}" \
+        -P "${target_port}" "$abs_src" "${target_user}@${target_host}:${dest_path}"
+    else
+      run_ssh_with_expect "$bridge_password" "" \
+        scp -i "$key_path" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
+        -o "ProxyCommand=${proxy_cmd}" \
+        -P "${target_port}" "$abs_src" "${target_user}@${target_host}:${dest_path}"
+    fi
+    send_exit=$?
+  fi
+
+  if [[ $send_exit -eq 0 ]]; then
+    echo "[OK] Sent successfully."
+  else
+    echo "[ERROR] Transfer failed (exit code ${send_exit})."
+  fi
 }
 
 info_mode() {
@@ -1093,9 +1531,9 @@ info_mode() {
   echo "Version    : $(ssh -V 2>&1)"
   echo "Pairing    : ${PAIR_WEB_BASE}"
   if default_bridge_configured; then
-    echo "Configured : ${DEFAULT_BRIDGE_USER}@${DEFAULT_BRIDGE_HOST}:${DEFAULT_BRIDGE_SSH_PORT}"
+    echo "Built-in   : ${DEFAULT_BRIDGE_USER}@${DEFAULT_BRIDGE_HOST}:${DEFAULT_BRIDGE_SSH_PORT}"
   else
-    echo "Configured : not configured yet"
+    echo "Built-in   : not configured yet"
   fi
   echo
 
@@ -1139,6 +1577,10 @@ case "${1:-}" in
   receive)
     shift
     receive_mode "$@"
+    ;;
+  send)
+    shift
+    send_mode "$@"
     ;;
   info)
     shift

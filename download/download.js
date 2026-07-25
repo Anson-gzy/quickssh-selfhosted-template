@@ -1,6 +1,8 @@
 const copyStatus = document.querySelector("[data-copy-status]");
 const copyButtons = document.querySelectorAll("[data-copy-target]");
 const defaultStatus = copyStatus ? copyStatus.textContent.trim() : "";
+const releaseVersion = "2026-04-12-d47b4d4";
+const macReleaseSha256 = "06323ebcd27ed8e1d7bf02ff0046227b7bdcb0aeb269d92d39a102b55de46b3b";
 
 function siteOrigin() {
   if (window.location.origin && window.location.origin !== "null") {
@@ -9,10 +11,17 @@ function siteOrigin() {
   return "https://YOUR_DOMAIN_HERE";
 }
 
+function releaseBase(origin) {
+  return `${origin}/download/releases/${releaseVersion}`;
+}
+
 function commandMap(origin) {
+  const releaseOrigin = releaseBase(origin);
+  const macDownloadPath = `${releaseOrigin}/one_click_ssh_mac.command`;
+  const windowsDownloadPath = `${releaseOrigin}/one_click_ssh.bat`;
   return {
-    "cmd-mac-bootstrap": `tmp=$(mktemp -t one_click_ssh_mac) && curl -fsSL ${origin}/download/one_click_ssh_mac.command -o "$tmp" && chmod +x "$tmp" && "$tmp"; rm -f "$tmp"`,
-    "cmd-win-bootstrap": `powershell -NoProfile -ExecutionPolicy Bypass -Command "$tmp = Join-Path $env:TEMP 'one_click_ssh.bat'; try { Invoke-WebRequest '${origin}/download/one_click_ssh.bat' -UseBasicParsing -OutFile $tmp; & $tmp } finally { Remove-Item $tmp -Force -ErrorAction SilentlyContinue }"`,
+    "cmd-mac-versioned-download": `curl -fL ${macDownloadPath} -o ~/Downloads/QuickSSH-${releaseVersion}.command`,
+    "cmd-win-versioned-download": `powershell -NoProfile -Command "Invoke-WebRequest '${windowsDownloadPath}' -UseBasicParsing -OutFile \\\"$env:USERPROFILE\\\\Downloads\\\\QuickSSH-${releaseVersion}.bat\\\""`
   };
 }
 
@@ -23,6 +32,16 @@ function hydrateCommands() {
     if (node) {
       node.textContent = text;
     }
+  });
+
+  const versionNodes = document.querySelectorAll("[data-release-version]");
+  versionNodes.forEach((node) => {
+    node.textContent = releaseVersion;
+  });
+
+  const macShaNodes = document.querySelectorAll("[data-mac-release-sha]");
+  macShaNodes.forEach((node) => {
+    node.textContent = macReleaseSha256;
   });
 }
 
